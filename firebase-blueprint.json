@@ -21,7 +21,7 @@
         "age": { "type": "number" },
         "belt": { "type": "string" },
         "level": { "type": "string" },
-        "parentId": { "type": "string" },
+        "parentEmail": { "type": "string", "description": "Email of the linked parent" },
         "attendance": { "type": "number" },
         "evolution": {
           "type": "object",
@@ -56,11 +56,11 @@
       "schema": "User",
       "description": "Parent profiles"
     },
-    "/users/{userId}/children/{childId}": {
+    "/children/{childId}": {
       "schema": "Child",
-      "description": "Children profiles belonging to a parent"
+      "description": "Children profiles, linked by parentEmail"
     },
-    "/users/{userId}/children/{childId}/missions/{missionId}": {
+    "/children/{childId}/missions/{missionId}": {
       "schema": "Mission",
       "description": "Missions for a specific child"
     }

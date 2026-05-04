@@ -36,7 +36,7 @@ import { cn } from './lib/utils';
 import { AppScreen, Child, Mission, Parent } from './types';
 import { auth, db } from './lib/firebase';
 import { onAuthStateChanged, signOut, User as FirebaseUser } from 'firebase/auth';
-import { collection, query, getDocs, doc, getDoc, onSnapshot } from 'firebase/firestore';
+import { collection, query, getDocs, doc, getDoc, onSnapshot, where } from 'firebase/firestore';
 import { AuthScreen } from './components/AuthScreen';
 
 // Mock Data for fallback
@@ -84,8 +84,8 @@ export default function App() {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       setCurrentUser(user);
       setAuthLoading(false);
-      if (user) {
-        fetchUserData(user.uid);
+      if (user && user.email) {
+        fetchUserData(user.email);
       } else {
         setChild(null);
         setMissions([]);
@@ -95,28 +95,36 @@ export default function App() {
     return () => unsubscribe();
   }, []);
 
-  const fetchUserData = async (uid: string) => {
+  const fetchUserData = async (email: string) => {
     setLoadingData(true);
     try {
-      // In a real app we'd fetch children subcollection
-      const childrenRef = collection(db, 'users', uid, 'children');
-      const childrenSnap = await getDocs(childrenRef);
+      console.log("Fetching data for parent email:", email);
+      const childrenRef = collection(db, 'children');
+      const q = query(childrenRef, where('parentEmail', '==', email));
+      const childrenSnap = await getDocs(q);
       
       if (!childrenSnap.empty) {
-        const childData = childrenSnap.docs[0].data() as Child;
+        console.log("Child record found!");
+        const childDoc = childrenSnap.docs[0];
+        const childData = childDoc.data() as Child;
         setChild(childData);
         
-        // Fetch missions for this child
-        const missionsRef = collection(db, 'users', uid, 'children', childrenSnap.docs[0].id, 'missions');
-        const missionsSnap = await getDocs(missionsRef);
-        setMissions(missionsSnap.docs.map(d => ({ id: d.id, ...d.data() } as Mission)));
+        const missionsRef = collection(db, 'children', childDoc.id, 'missions');
+        onSnapshot(missionsRef, (snapshot) => {
+          setMissions(snapshot.docs.map(d => ({ id: d.id, ...d.data() } as Mission)));
+        }, (error) => {
+          console.error("Missions snapshot error:", error);
+        });
       } else {
-        // Fallback to mock for demo purposes if new user
-        setChild(MOCK_CHILD);
-        setMissions(MOCK_MISSIONS);
+        console.warn("No child record found for this email in Firestore.");
+        setChild(null);
+        setMissions([]);
+        // Optionally show mock data for first-time demo if needed, 
+        // but better to show an empty state or message
       }
     } catch (err) {
-      console.error("Error fetching data:", err);
+      console.error("Detailed error fetching data:", err);
+      // Fallback only for robustness, but ideally show error to user
       setChild(MOCK_CHILD);
       setMissions(MOCK_MISSIONS);
     } finally {
@@ -206,16 +214,39 @@ export default function App() {
                 </div>
               )}
               
-              {screen === 'jornada' && child && (
-                <JornadaScreen 
-                  child={child} 
-                  nextMission={missions.find(m => m.status === 'pendente' && m.type === 'treino')}
-                  onConfirmMission={(id) => toggleMission(id)}
-                />
+              {!child && !loadingData ? (
+                <div className="p-10 text-center space-y-6">
+                  <ShieldCheck className="w-16 h-16 text-gold-500/20 mx-auto" />
+                  <div>
+                    <h3 className="text-xl font-black uppercase italic">Aguardando Ativação</h3>
+                    <p className="text-sm text-white/40 mt-2 leading-relaxed">
+                      Seu perfil foi criado, mas ainda não encontramos um Guardião vinculado ao e-mail <span className="text-gold-500">{currentUser?.email}</span>.
+                    </p>
+                    <p className="text-xs text-white/20 mt-4">
+                      Entre em contato com o instrutor para vincular seu perfil ao do seu filho.
+                    </p>
+                  </div>
+                  <button 
+                    onClick={() => fetchUserData(currentUser?.email || '')}
+                    className="border border-gold-500/30 text-gold-500 px-6 py-3 rounded-2xl text-xs font-black uppercase tracking-widest"
+                  >
+                    Tentar novamente
+                  </button>
+                </div>
+              ) : (
+                <>
+                  {screen === 'jornada' && child && (
+                    <JornadaScreen 
+                      child={child} 
+                      nextMission={missions.find(m => m.status === 'pendente' && m.type === 'treino')}
+                      onConfirmMission={(id) => toggleMission(id)}
+                    />
+                  )}
+                  {screen === 'pais' && child && <ParentsArea child={child} missions={missions} onToggleMission={toggleMission} />}
+                  {screen === 'missoes' && <MissionsScreen missions={missions} onToggle={toggleMission} />}
+                  {screen === 'evolucao' && child && <EvolutionScreen child={child} />}
+                </>
               )}
-              {screen === 'pais' && child && <ParentsArea child={child} missions={missions} onToggleMission={toggleMission} />}
-              {screen === 'missoes' && <MissionsScreen missions={missions} onToggle={toggleMission} />}
-              {screen === 'evolucao' && child && <EvolutionScreen child={child} />}
             </main>
 
             {/* Navigation Bar */}

@@ -56,7 +56,11 @@ export function AuthScreen({ onAuthSuccess }: { onAuthSuccess: () => void }) {
       onAuthSuccess();
     } catch (err: any) {
       console.error(err);
-      setError(err.message || 'Ocorreu um erro. Tente novamente.');
+      if (err.code === 'auth/operation-not-allowed') {
+        setError('O login com E-mail/Senha não está ativado no Firebase Console. Por favor, ative-o em Authentication > Sign-in method.');
+      } else {
+        setError(err.message || 'Ocorreu um erro. Tente novamente.');
+      }
     } finally {
       setLoading(false);
     }

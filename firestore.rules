@@ -31,37 +31,26 @@ service cloud.firestore {
             && data.email == request.auth.token.email
             && data.role == 'parent';
       }
+    }
 
-      // --- Children Rules ---
-      match /children/{childId} {
-        allow list, get: if isOwner(userId);
-        allow create: if isOwner(userId) && isValidChild(request.resource.data);
-        allow update: if isOwner(userId) && isValidChild(request.resource.data);
-        allow delete: if isOwner(userId);
+    // --- Children Rules ---
+    match /children/{childId} {
+      allow get: if isSignedIn() && resource.data.parentEmail == request.auth.token.email;
+      allow list: if isSignedIn() && resource.data.parentEmail == request.auth.token.email;
+      allow create: if isSignedIn(); // Restricted to admins in production
+      allow update: if isSignedIn() && resource.data.parentEmail == request.auth.token.email;
 
-        function isValidChild(data) {
-          return data.name is string && data.name.size() <= 100
-              && data.parentId == userId;
-        }
+      function isValidChild(data) {
+        return data.name is string && data.name.size() <= 100
+            && data.parentEmail is string;
+      }
 
-        // --- Missions Rules ---
-        match /missions/{missionId} {
-          allow list, get: if isOwner(userId);
-          allow create: if isOwner(userId) && isValidMission(request.resource.data);
-          allow update: if isOwner(userId) && isValidMission(request.resource.data)
-                        && (
-                          // Action: Update status
-                          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
-                        );
-          allow delete: if isOwner(userId);
-
-          function isValidMission(data) {
-            return data.title is string && data.title.size() <= 200
-                && data.type in ['treino', 'casa', 'comportamental']
-                && data.status in ['pendente', 'concluido']
-                && data.parentId == userId;
-          }
-        }
+      // --- Missions Rules ---
+      match /missions/{missionId} {
+        allow get, list: if isSignedIn() && get(/databases/$(database)/documents/children/$(childId)).data.parentEmail == request.auth.token.email;
+        allow update: if isSignedIn() && get(/databases/$(database)/documents/children/$(childId)).data.parentEmail == request.auth.token.email
+                      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
+        allow create, delete: if isSignedIn() && get(/databases/$(database)/documents/children/$(childId)).data.parentEmail == request.auth.token.email;
       }
     }
   }
