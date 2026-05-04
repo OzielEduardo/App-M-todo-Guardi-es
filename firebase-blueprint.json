@@ -1,0 +1,68 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Parent or guardian profile",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Full name of the parent" },
+        "email": { "type": "string", "description": "Email address" },
+        "phone": { "type": "string", "description": "Contact phone number" },
+        "role": { "type": "string", "enum": ["parent", "admin"] }
+      },
+      "required": ["name", "email", "role"]
+    },
+    "Child": {
+      "title": "Child",
+      "description": "Child profile participating in the Method",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "age": { "type": "number" },
+        "belt": { "type": "string" },
+        "level": { "type": "string" },
+        "parentId": { "type": "string" },
+        "attendance": { "type": "number" },
+        "evolution": {
+          "type": "object",
+          "properties": {
+            "discipline": { "type": "number" },
+            "respect": { "type": "number" },
+            "focus": { "type": "number" },
+            "constancy": { "type": "number" }
+          }
+        }
+      },
+      "required": ["name", "parentId"]
+    },
+    "Mission": {
+      "title": "Mission",
+      "description": "A specific mission for a child",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "type": { "type": "string", "enum": ["treino", "casa", "comportamental"] },
+        "status": { "type": "string", "enum": ["pendente", "concluido"] },
+        "date": { "type": "string" },
+        "time": { "type": "string" },
+        "instructor": { "type": "string" },
+        "parentId": { "type": "string" }
+      },
+      "required": ["title", "type", "status", "parentId"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Parent profiles"
+    },
+    "/users/{userId}/children/{childId}": {
+      "schema": "Child",
+      "description": "Children profiles belonging to a parent"
+    },
+    "/users/{userId}/children/{childId}/missions/{missionId}": {
+      "schema": "Mission",
+      "description": "Missions for a specific child"
+    }
+  }
+}
